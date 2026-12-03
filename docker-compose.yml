@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-macaron_atelier}
+      POSTGRES_USER: ${POSTGRES_USER:-macaron}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-macaron}:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/${POSTGRES_DB:-macaron_atelier}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  bot:
+    build: .
+    command: ["python", "-m", "app.main"]
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-replace-with-telegram-bot-token}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-0}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-macaron}:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/${POSTGRES_DB:-macaron_atelier}
+      BUSINESS_NAME: ${BUSINESS_NAME:-Macaron Atelier}
+      MINI_APP_URL: ${MINI_APP_URL:-http://localhost:5173/}
+      SUPPORT_USERNAME: ${SUPPORT_USERNAME:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    build: .
+    command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-replace-with-telegram-bot-token}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-macaron}:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/${POSTGRES_DB:-macaron_atelier}
+      BUSINESS_NAME: ${BUSINESS_NAME:-Macaron Atelier}
+      MINI_APP_URL: ${MINI_APP_URL:-http://localhost:5173/}
+      SUPPORT_USERNAME: ${SUPPORT_USERNAME:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TBANK_ENV: ${TBANK_ENV:-test}
+      T_BANK_TERMINAL_KEY: ${T_BANK_TERMINAL_KEY:-}
+      T_BANK_PASSWORD: ${T_BANK_PASSWORD:-}
+      T_BANK_API_TOKEN: ${T_BANK_API_TOKEN:-}
+      T_BANK_WEBHOOK_URL: ${T_BANK_WEBHOOK_URL:-}
+      T_BANK_SUCCESS_URL: ${T_BANK_SUCCESS_URL:-}
+      T_BANK_FAIL_URL: ${T_BANK_FAIL_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.workers.outbox"]
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:-replace-with-telegram-bot-token}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-0}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-macaron}:${POSTGRES_PASSWORD:-change-me-local}@postgres:5432/${POSTGRES_DB:-macaron_atelier}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:

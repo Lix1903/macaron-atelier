@@ -1,0 +1,53 @@
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Инструменты разработки
+.idea/
+.vscode/
+.wrangler/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.tsbuildinfo
+
+# Frontend dependencies and build output
+node_modules/
+frontend/dist/
+
+# Логи, локальные базы, дампы и резервные копии
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql
+*.bak
+*.orig
+*~
+
+# Закрытые ключи и сертификаты
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Операционная система
+.DS_Store
+Thumbs.db
